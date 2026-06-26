@@ -19,7 +19,7 @@ os.environ["LANGCHAIN_PROJECT"]    = os.getenv("LANGCHAIN_PROJECT", "day22-lab")
 os.environ["LANGCHAIN_ENDPOINT"]   = os.getenv("LANGCHAIN_ENDPOINT", "https://api.smith.langchain.com")
 
 # ── Provider mặc định ─────────────────────────────────────────────────────
-# Đổi giá trị PROVIDER trong .env: openai | gemini | anthropic | ollama | openrouter
+# Đổi giá trị PROVIDER trong .env: openai | mistral | anthropic | ollama | openrouter
 PROVIDER = os.getenv("PROVIDER", "openai").lower()
 
 # ── OpenAI ────────────────────────────────────────────────────────────────
@@ -28,10 +28,9 @@ OPENAI_BASE_URL        = os.getenv("OPENAI_BASE_URL", "")   # để trống nế
 OPENAI_MODEL           = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 OPENAI_EMBEDDING_MODEL = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
 
-# ── Google Gemini ─────────────────────────────────────────────────────────
-GOOGLE_API_KEY          = os.getenv("GOOGLE_API_KEY", "")
-GEMINI_MODEL            = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
-GEMINI_EMBEDDING_MODEL  = os.getenv("GEMINI_EMBEDDING_MODEL", "models/embedding-001")
+# ── Mistral ────────────────────────────────────────────────────────────────
+MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY", "")
+MISTRAL_MODEL   = os.getenv("MISTRAL_MODEL", "mistral-small-latest")
 
 # ── Anthropic ─────────────────────────────────────────────────────────────
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
@@ -64,8 +63,8 @@ def validate() -> bool:
 
     if PROVIDER == "openai" and not OPENAI_API_KEY:
         missing.append("OPENAI_API_KEY")
-    elif PROVIDER == "gemini" and not GOOGLE_API_KEY:
-        missing.append("GOOGLE_API_KEY")
+    elif PROVIDER == "mistral" and not MISTRAL_API_KEY:
+        missing.append("MISTRAL_API_KEY")
     elif PROVIDER == "anthropic" and not ANTHROPIC_API_KEY:
         missing.append("ANTHROPIC_API_KEY")
     elif PROVIDER == "openrouter" and not OPENROUTER_API_KEY:
@@ -73,13 +72,13 @@ def validate() -> bool:
     # Ollama: không cần API key
 
     if missing:
-        print("⚠️  Thiếu biến môi trường:")
+        print("[WARNING] Thieu bien moi truong:")
         for m in missing:
             print(f"   - {m}")
-        print("   Hãy kiểm tra file .env của bạn (xem .env.example để biết thêm).")
+        print("   Hay kiem tra file .env cua ban (xem .env.example de biet them).")
         return False
 
-    print(f"✅ Config OK  |  Provider: {PROVIDER.upper()}  |  Project: {LANGSMITH_PROJECT}")
+    print(f"[OK] Config OK  |  Provider: {PROVIDER.upper()}  |  Project: {LANGSMITH_PROJECT}")
     return True
 
 

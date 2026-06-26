@@ -1,5 +1,4 @@
 # Bảng Chấm Điểm — Day 22: LangSmith + Prompt Versioning
-
 **Tổng điểm: 100 điểm**
 **Bài nộp:** GitHub repository public chứa mã nguồn + thư mục `evidence/` + URL LangSmith project
 

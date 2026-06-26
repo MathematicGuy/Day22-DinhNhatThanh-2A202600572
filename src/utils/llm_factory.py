@@ -1,19 +1,29 @@
 """
-Factory tạo LLM và Embeddings cho 5 providers: openai, gemini, anthropic, ollama, openrouter.
+Factory tạo LLM và Embeddings cho 5 providers: openai, mistral, anthropic, ollama, openrouter.
+
+Embeddings: Tất cả provider dùng chung HuggingFaceEmbeddings (sentence-transformers/all-MiniLM-L6-v2).
+           Model chạy local, không cần API key.
 
 Cách dùng:
     from utils.llm_factory import get_llm, get_embeddings
 
     llm        = get_llm()            # dùng PROVIDER từ .env
-    embeddings = get_embeddings()     # dùng PROVIDER từ .env
+    embeddings = get_embeddings()     # dùng HuggingFaceEmbeddings (local)
 
-    llm_gemini = get_llm("gemini")    # chỉ định provider cụ thể
+    llm_mistral = get_llm("mistral")  # chỉ định provider cụ thể
 """
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys_path_parent = str(Path(__file__).parent.parent)
+import sys
+if sys_path_parent not in sys.path:
+    sys.path.insert(0, sys_path_parent)
+
 import config
+
+
+# ── Default HuggingFace embedding model (local, no API key needed) ─────────
+HF_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 
 def get_llm(provider: str = None, temperature: float = 0.0):
@@ -21,7 +31,7 @@ def get_llm(provider: str = None, temperature: float = 0.0):
     Trả về BaseChatModel tương ứng với provider được chọn.
 
     Args:
-        provider    : "openai" | "gemini" | "anthropic" | "ollama" | "openrouter"
+        provider    : "openai" | "mistral" | "anthropic" | "ollama" | "openrouter"
                       Mặc định: đọc PROVIDER từ .env (config.PROVIDER)
         temperature : độ ngẫu nhiên (0.0 = tất định, 1.0 = sáng tạo)
 
@@ -45,11 +55,10 @@ def get_llm(provider: str = None, temperature: float = 0.0):
             kwargs["base_url"] = config.OPENAI_BASE_URL
         return ChatOpenAI(**kwargs)
 
-    elif provider == "gemini":
-        from langchain_google_genai import ChatGoogleGenerativeAI
-        return ChatGoogleGenerativeAI(
-            model=config.GEMINI_MODEL,
-            google_api_key=config.GOOGLE_API_KEY,
+    elif provider in ("mistral",):
+        from langchain_mistralai import ChatMistralAI
+        return ChatMistralAI(
+            model=config.MISTRAL_MODEL,
             temperature=temperature,
         )
 
@@ -82,64 +91,26 @@ def get_llm(provider: str = None, temperature: float = 0.0):
     else:
         raise ValueError(
             f"Provider không hợp lệ: '{provider}'. "
-            "Chọn một trong: openai, gemini, anthropic, ollama, openrouter"
+            "Chọn một trong: openai, mistral, anthropic, ollama, openrouter"
         )
 
 
-def get_embeddings(provider: str = None):
+def get_embeddings(provider: str = None, model_name: str = None):
     """
-    Trả về Embeddings instance tương ứng với provider được chọn.
+    Trả về HuggingFaceEmbeddings instance (local, không cần API key).
 
-    Lưu ý quan trọng:
-        - Anthropic KHÔNG có Embeddings API → tự động fallback về OpenAI embeddings
-        - OpenRouter cũng dùng OpenAI embeddings (không có API embeddings riêng)
-        - Ollama cần model embedding riêng (mặc định: nomic-embed-text)
-          Cài đặt: ollama pull nomic-embed-text
+    Tất cả provider dùng chung sentence-transformers/all-MiniLM-L6-v2.
+    Model chạy hoàn toàn local — lần đầu chạy sẽ tự động download weights.
 
     Args:
-        provider: "openai" | "gemini" | "anthropic" | "ollama" | "openrouter"
-                  Mặc định: đọc PROVIDER từ .env
+        provider   : được chấp nhận nhưng không ảnh hưởng kết quả (embedding dùng chung)
+        model_name : tên model HuggingFace (mặc định: sentence-transformers/all-MiniLM-L6-v2)
 
     Returns:
-        Embeddings instance sẵn sàng sử dụng
+        HuggingFaceEmbeddings instance sẵn sàng sử dụng
     """
-    provider = (provider or config.PROVIDER).lower()
+    from langchain_huggingface import HuggingFaceEmbeddings
 
-    if provider in ("openai", "openrouter"):
-        from langchain_openai import OpenAIEmbeddings
-        kwargs = {
-            "model": config.OPENAI_EMBEDDING_MODEL,
-            "api_key": config.OPENAI_API_KEY,
-        }
-        if config.OPENAI_BASE_URL:
-            kwargs["base_url"] = config.OPENAI_BASE_URL
-        return OpenAIEmbeddings(**kwargs)
-
-    elif provider == "gemini":
-        from langchain_google_genai import GoogleGenerativeAIEmbeddings
-        return GoogleGenerativeAIEmbeddings(
-            model=config.GEMINI_EMBEDDING_MODEL,
-            google_api_key=config.GOOGLE_API_KEY,
-        )
-
-    elif provider == "anthropic":
-        # Anthropic không cung cấp Embeddings API → dùng OpenAI thay thế
-        print("⚠️  Anthropic không có Embeddings API — đang dùng OpenAI embeddings thay thế.")
-        from langchain_openai import OpenAIEmbeddings
-        return OpenAIEmbeddings(
-            model=config.OPENAI_EMBEDDING_MODEL,
-            api_key=config.OPENAI_API_KEY,
-        )
-
-    elif provider == "ollama":
-        from langchain_ollama import OllamaEmbeddings
-        return OllamaEmbeddings(
-            model=config.OLLAMA_EMBEDDING_MODEL,
-            base_url=config.OLLAMA_BASE_URL,
-        )
-
-    else:
-        raise ValueError(
-            f"Provider không hợp lệ: '{provider}'. "
-            "Chọn một trong: openai, gemini, anthropic, ollama, openrouter"
-        )
+    _model = model_name or HF_EMBEDDING_MODEL
+    print(f"[INFO] Dùng HuggingFace embedding model: {_model}")
+    return HuggingFaceEmbeddings(model_name=_model)

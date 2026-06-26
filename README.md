@@ -1,6 +1,6 @@
 # Chào mừng các bạn đến với Day 22: LangSmith + Prompt Versioning
 
-## Tổng quan
+## Tổng quan (https://github.com/VinUni-AI20k/Day22-Track2-LLMops-Prompt-versioning)
 
 Trong lab này, bạn sẽ xây dựng một hệ thống hỏi đáp hoàn chỉnh tích hợp nhiều công nghệ AI hiện đại:
 

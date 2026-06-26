@@ -48,47 +48,35 @@ class PIIDetector(Validator):
       CREDIT_CARD : 1234 5678 9012 3456 (hoặc dấu gạch nối)
     """
 
-    # Regex patterns cho từng loại PII — đã được định nghĩa sẵn, bạn chỉ cần dùng
-    PII_PATTERNS = {
-        "EMAIL":       r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b",
-        "PHONE":       r"\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b",
-        "SSN":         r"\b\d{3}-\d{2}-\d{4}\b",
-        "CREDIT_CARD": r"\b(?:\d{4}[-\s]?){3}\d{4}\b",
-    }
+    def __init__(self, on_fail="fix"):
+        super().__init__(on_fail=on_fail)
+        self.PII_PATTERNS = {
+            "EMAIL":       r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b",
+            "PHONE":       r"\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b",
+            "SSN":         r"\b\d{3}-\d{2}-\d{4}\b",
+            "CREDIT_CARD": r"\b(?:\d{4}[-\s]?){3}\d{4}\b",
+        }
 
     def validate(self, value: str, metadata: dict):
         """
-        Tìm PII trong value; nếu phát hiện, redact và trả về PassResult với text đã xử lý.
-
-        Bước:
-          1. Copy value → redacted_text
-          2. Với mỗi loại PII và pattern tương ứng:
-             - Tìm tất cả matches bằng re.findall(pattern, value)
-             - Thay thế từng match bằng "[PII_TYPE_REDACTED]" trong redacted_text
-             - Ghi lại (pii_type, match) vào found_pii
-          3. Nếu found_pii không rỗng → PassResult(value_override=redacted_text)
-          4. Nếu không tìm thấy PII → PassResult(value_override=value)
+        Tìm PII trong value; nếu phát hiện, redact và trả về FailResult với fix_value.
         """
         redacted_text = value
-        found_pii     = []
+        found_pii = []
 
-        # TODO: Lặp qua self.PII_PATTERNS.items()
         for pii_type, pattern in self.PII_PATTERNS.items():
-            # TODO: Tìm tất cả matches
-            matches = ...   # re.findall(pattern, value)
-
-            for match in matches:
-                # TODO: Thay thế match bằng "[PII_TYPE_REDACTED]" trong redacted_text
-                redacted_text = ...   # redacted_text.replace(match, f"[{pii_type}_REDACTED]")
-                found_pii.append((pii_type, match))
+            for match in re.finditer(pattern, value):
+                redacted_text = redacted_text.replace(match.group(), f"[{pii_type}_REDACTED]")
+                found_pii.append(pii_type)
 
         if found_pii:
-            print(f"  ⚠️  Đã redact {len(found_pii)} PII: {[p[0] for p in found_pii]}")
-            # TODO: Trả về PassResult với value_override=redacted_text
-            return ...
+            print(f"  [WARNING] Da redact {len(found_pii)} PII: {set(found_pii)}")
+            return FailResult(
+                error_message=f"Found PII: {', '.join(set(found_pii))}",
+                fix_value=redacted_text
+            )
 
-        # TODO: Không có PII → trả về PassResult với value gốc
-        return ...
+        return PassResult()
 
 
 # ── 2. JSON Formatter Validator ────────────────────────────────────────────
@@ -123,11 +111,11 @@ class JSONFormatter(Validator):
         text = re.sub(r'\s*```$',          '', text)
         text = text.strip()
 
-        # TODO: Thay single quotes → double quotes
-        text = ...   # text.replace("'", '"')
+        # Thay single quotes → double quotes
+        text = text.replace("'", '"')
 
-        # TODO: Xóa trailing commas (dùng re.sub với r',\s*([}\]])' → r'\1')
-        text = ...   # re.sub(r',\s*([}\]])', r'\1', text)
+        # Xóa trailing commas (dùng re.sub với r',\s*([}\]])' → r'\1')
+        text = re.sub(r',\s*([}\]])', r'\1', text)
 
         return text
 
@@ -139,23 +127,23 @@ class JSONFormatter(Validator):
         Trả về PassResult với JSON được format đẹp nếu thành công.
         Trả về FailResult nếu JSON không thể sửa được.
         """
-        # TODO: Thử parse JSON trực tiếp
+        # Thử parse JSON trực tiếp
         try:
-            parsed = ...   # json.loads(value)
-            # TODO: Trả về PassResult với json.dumps(parsed, indent=2)
-            return PassResult(value_override=...)
+            parsed = json.loads(value)
+            # Trả về PassResult với json.dumps(parsed, indent=2)
+            return PassResult(value_override=json.dumps(parsed, indent=2, ensure_ascii=False))
         except json.JSONDecodeError:
             pass
 
-        # TODO: Thử sửa JSON rồi parse lại
+        # Thử sửa JSON rồi parse lại
         try:
             repaired_text = self._repair(value)
-            parsed        = ...   # json.loads(repaired_text)
-            print(f"  🔧 JSON đã được sửa thành công")
-            # TODO: Trả về PassResult với json.dumps(parsed, indent=2)
-            return PassResult(value_override=...)
+            parsed = json.loads(repaired_text)
+            print(f"  [INFO] JSON da duoc sua thanh cong")
+            # Trả về PassResult với json.dumps(parsed, indent=2)
+            return PassResult(value_override=json.dumps(parsed, indent=2, ensure_ascii=False))
         except json.JSONDecodeError as e:
-            return FailResult(error_message=f"JSON không hợp lệ sau khi sửa: {e}")
+            return FailResult(error_message=f"JSON khong hop le sau khi sua: {e}")
 
 
 # ── 3. Demo: PII Guard ─────────────────────────────────────────────────────
@@ -164,9 +152,8 @@ def demo_pii_guard():
     print("  Demo: PII Detection & Redaction")
     print("=" * 55)
 
-    # TODO: Tạo Guard với PIIDetector, truyền on_fail=OnFailAction.FIX vào CONSTRUCTOR
-    # Gợi ý: guard = Guard().use(PIIDetector(on_fail=OnFailAction.FIX))
-    guard = Guard().use(PIIDetector(...))
+    # Tạo Guard với PIIDetector, truyền on_fail=OnFailAction.FIX vào CONSTRUCTOR
+    guard = Guard().use(PIIDetector(on_fail=OnFailAction.FIX))
 
     test_cases = [
         ("Email",        "Contact John at john.doe@example.com for details."),
@@ -178,8 +165,7 @@ def demo_pii_guard():
     ]
 
     for label, text in test_cases:
-        # TODO: Gọi guard.validate(text) để lấy ValidationOutcome
-        result = ...
+        result = guard.validate(text)
 
         print(f"\n[{label}]")
         print(f"  Input:  {text}")
@@ -192,9 +178,8 @@ def demo_json_guard():
     print("  Demo: JSON Formatting & Repair")
     print("=" * 55)
 
-    # TODO: Tạo Guard với JSONFormatter, truyền on_fail=OnFailAction.FIX vào CONSTRUCTOR
-    # Gợi ý: guard = Guard().use(JSONFormatter(on_fail=OnFailAction.FIX))
-    guard = Guard().use(JSONFormatter(...))
+    # Tạo Guard với JSONFormatter, truyền on_fail=OnFailAction.FIX vào CONSTRUCTOR
+    guard = Guard().use(JSONFormatter(on_fail=OnFailAction.FIX))
 
     test_cases = [
         ("Valid JSON",       '{"name": "Alice", "age": 30}'),
@@ -205,10 +190,10 @@ def demo_json_guard():
     ]
 
     for label, text in test_cases:
-        # TODO: Gọi guard.validate(text) để lấy ValidationOutcome
-        result = ...
+        # Gọi guard.validate(text) để lấy ValidationOutcome
+        result = guard.validate(text)
 
-        status = "✅ Pass" if result.validation_passed else "❌ Fail"
+        status = "[OK]" if result.validation_passed else "[FAIL]"
         print(f"\n[{label}] {status}")
         print(f"  Input:  {text[:60]}")
         print(f"  Output: {str(result.validated_output)[:60]}")
@@ -217,13 +202,13 @@ def demo_json_guard():
 # ── 5. Main ────────────────────────────────────────────────────────────────
 def main():
     print("=" * 55)
-    print("  Bước 4: Guardrails AI Validators")
+    print("  Step 4: Guardrails AI Validators")
     print("=" * 55)
 
     demo_pii_guard()
     demo_json_guard()
 
-    print("\n✅ Bước 4 hoàn thành!")
+    print("\n[OK] Step 4 hoan thanh!")
 
 
 if __name__ == "__main__":
